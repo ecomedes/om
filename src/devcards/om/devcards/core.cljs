@@ -126,7 +126,7 @@
     {:state-count 0})
   (componentWillUnmount [this]
     (println "Buh-bye!"))
-  (componentWillUpdate [this next-props next-state]
+  (UNSAFE_componentWillUpdate [this next-props next-state]
     (println "component will update" (om/props this) next-props))
   (componentDidUpdate [this prev-props prev-state]
     #_(println "component did update" (om/props this) prev-props))

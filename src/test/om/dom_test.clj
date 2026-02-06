@@ -407,7 +407,7 @@
   Object
   (initLocalState [this]
     {:a 1})
-  (componentWillMount [this]
+  (UNSAFE_componentWillMount [this]
     (om/update-state! this update-in [:a] inc))
   (render [this]
     (dom/div nil (str "a: " (om/get-state this :a)))))
@@ -416,7 +416,7 @@
   Object
   (initLocalState [this]
     {:a 1})
-  (componentWillMount [this]
+  (UNSAFE_componentWillMount [this]
     (om/update-state! this update-in [:a] inc))
   (render [this]
     (dom/div nil (str "a: " (om/get-state this :a)))))
@@ -425,7 +425,7 @@
   Object
   (initLocalState [this]
     {:a 1})
-  (componentWillMount [this]
+  (UNSAFE_componentWillMount [this]
     (om/update-state! this update-in [:a] inc))
   (render [this]
     (dom/div nil (str "child a: " (om/get-state this :a)))))
@@ -436,7 +436,7 @@
   Object
   (initLocalState [this]
     {:a 2})
-  (componentWillMount [this]
+  (UNSAFE_componentWillMount [this]
     (om/update-state! this update-in [:a] inc))
   (render [this]
     (dom/div nil

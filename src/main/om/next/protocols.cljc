@@ -32,10 +32,10 @@
    (defprotocol IReactLifecycle
      (shouldComponentUpdate [this next-props next-state])
      (initLocalState [this])
-     (componentWillReceiveProps [this next-props])
-     (componentWillUpdate [this next-props next-state])
+     (UNSAFE_componentWillReceiveProps [this next-props])
+     (UNSAFE_componentWillUpdate [this next-props next-state])
      (componentDidUpdate [this prev-props prev-state])
-     (componentWillMount [this])
+     (UNSAFE_componentWillMount [this])
      (componentDidMount [this])
      (componentWillUnmount [this])
      (render [this])))

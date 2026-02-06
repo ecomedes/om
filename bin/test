@@ -2,6 +2,5 @@
 
 set -e
 
-bin/classpath
-java -cp `cat classpath.txt` clojure.main script/test.clj
-node target/test/test.js
+npx shadow-cljs compile test
+node out/test.js
