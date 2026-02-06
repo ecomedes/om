@@ -61,9 +61,12 @@
 (def lifecycle-sigs
   '{initLocalState [this]
     shouldComponentUpdate [this next-props next-state]
+    componentWillReceiveProps [this next-props]
     UNSAFE_componentWillReceiveProps [this next-props]
+    componentWillUpdate [this next-props next-state]
     UNSAFE_componentWillUpdate [this next-props next-state]
     componentDidUpdate [this prev-props prev-state]
+    componentWillMount [this]
     UNSAFE_componentWillMount [this]
     componentDidMount [this]
     componentWillUnmount [this]
@@ -94,6 +97,14 @@
        'UNSAFE_componentWillMount
        (fn [[name [this :as args] & body]]
          `(~name [this#]
+           (let [~this    this#
+                 indexer# (get-in (om.next/get-reconciler this#) [:config :indexer])]
+             (when-not (nil? indexer#)
+               (om.next.protocols/index-component! indexer# this#))
+             ~@body)))
+       'componentWillMount
+       (fn [[name [this :as args] & body]]
+         `(~'UNSAFE_componentWillMount [this#]
            (let [~this    this#
                  indexer# (get-in (om.next/get-reconciler this#) [:config :indexer])]
              (when-not (nil? indexer#)
@@ -162,6 +173,43 @@
            (when-not (nil? indexer#)
              (om.next.protocols/index-component! indexer# this#))
            ~@body)))
+    'componentWillMount
+    (fn [[name [this :as args] & body]]
+      `(~'UNSAFE_componentWillMount [this#]
+         (cljs.core/unchecked-set (.-state this#) "omcljs$mounted" true)
+         (let [~this    this#
+               indexer# (get-in (om.next/get-reconciler this#) [:config :indexer])]
+           (when-not (nil? indexer#)
+             (om.next.protocols/index-component! indexer# this#))
+           ~@body)))
+    'componentWillReceiveProps
+    (fn [[name [this next-props :as args] & body]]
+      `(~'UNSAFE_componentWillReceiveProps [this# next-props#]
+         (let [~this this#
+               ~next-props (om.next/-next-props next-props# this#)]
+           ~@body)))
+    'componentWillUpdate
+    (fn [[name [this next-props next-state :as args] & body]]
+      `(~'UNSAFE_componentWillUpdate [this# next-props# next-state#]
+         (let [~this       this#
+               ~next-props (om.next/-next-props next-props# this#)
+               ~next-state (or (cljs.core/unchecked-get next-state# "omcljs$pendingState")
+                               (cljs.core/unchecked-get next-state# "omcljs$state"))
+               ret#        (do ~@body)]
+           (when (cljs.core/implements? om.next/Ident this#)
+             (let [ident# (om.next/ident this# (om.next/props this#))
+                   next-ident# (om.next/ident this# ~next-props)]
+               (when (not= ident# next-ident#)
+                 (let [idxr# (get-in (om.next/get-reconciler this#) [:config :indexer])]
+                   (when-not (nil? idxr#)
+                     (swap! (:indexes idxr#)
+                       (fn [indexes#]
+                         (-> indexes#
+                           (update-in [:ref->components ident#] disj this#)
+                           (update-in [:ref->components next-ident#] (fnil conj #{}) this#)))))))))
+           (om.next/merge-pending-props! this#)
+           (om.next/merge-pending-state! this#)
+           ret#)))
     'componentWillUnmount
     (fn [[name [this :as args] & body]]
       `(~name [this#]
