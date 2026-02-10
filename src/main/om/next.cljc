@@ -9,7 +9,8 @@
                 :cljs [[goog.string :as gstring]
                        [goog.object :as gobj]
                        [goog.log :as glog]
-                       [om.next.cache :as c]])
+                       [om.next.cache :as c]
+                       [om.react]])
             [om.next.impl.parser :as parser]
             [om.tempid :as tempid]
             [om.transit :as transit]
@@ -61,9 +62,12 @@
   '{initLocalState [this]
     shouldComponentUpdate [this next-props next-state]
     componentWillReceiveProps [this next-props]
+    UNSAFE_componentWillReceiveProps [this next-props]
     componentWillUpdate [this next-props next-state]
+    UNSAFE_componentWillUpdate [this next-props next-state]
     componentDidUpdate [this prev-props prev-state]
     componentWillMount [this]
+    UNSAFE_componentWillMount [this]
     componentDidMount [this]
     componentWillUnmount [this]
     render [this]})
@@ -90,9 +94,17 @@
                  (when-not @(:omcljs$mounted? props#)
                    (swap! (:omcljs$mounted? props#) not))
                  ret#)))))
-       'componentWillMount
+       'UNSAFE_componentWillMount
        (fn [[name [this :as args] & body]]
          `(~name [this#]
+           (let [~this    this#
+                 indexer# (get-in (om.next/get-reconciler this#) [:config :indexer])]
+             (when-not (nil? indexer#)
+               (om.next.protocols/index-component! indexer# this#))
+             ~@body)))
+       'componentWillMount
+       (fn [[name [this :as args] & body]]
+         `(~'UNSAFE_componentWillMount [this#]
            (let [~this    this#
                  indexer# (get-in (om.next/get-reconciler this#) [:config :indexer])]
              (when-not (nil? indexer#)
@@ -101,7 +113,7 @@
       :defaults
       `{~'initLocalState
         ([this#])
-        ~'componentWillMount
+        ~'UNSAFE_componentWillMount
         ([this#]
          (let [indexer# (get-in (om.next/get-reconciler this#) [:config :indexer])]
            (when-not (nil? indexer#)
@@ -116,19 +128,19 @@
       `(~name ~args
          (let [ret# (do ~@body)]
            (cljs.core/js-obj "omcljs$state" ret#))))
-    'componentWillReceiveProps
+    'UNSAFE_componentWillReceiveProps
     (fn [[name [this next-props :as args] & body]]
       `(~name [this# next-props#]
          (let [~this this#
                ~next-props (om.next/-next-props next-props# this#)]
            ~@body)))
-    'componentWillUpdate
+    'UNSAFE_componentWillUpdate
     (fn [[name [this next-props next-state :as args] & body]]
       `(~name [this# next-props# next-state#]
          (let [~this       this#
                ~next-props (om.next/-next-props next-props# this#)
-               ~next-state (or (goog.object/get next-state# "omcljs$pendingState")
-                               (goog.object/get next-state# "omcljs$state"))
+               ~next-state (or (cljs.core/unchecked-get next-state# "omcljs$pendingState")
+                               (cljs.core/unchecked-get next-state# "omcljs$state"))
                ret#        (do ~@body)]
            (when (cljs.core/implements? om.next/Ident this#)
              (let [ident# (om.next/ident this# (om.next/props this#))
@@ -149,20 +161,59 @@
       `(~name [this# prev-props# prev-state#]
          (let [~this       this#
                ~prev-props (om.next/-prev-props prev-props# this#)
-               ~prev-state (goog.object/get prev-state# "omcljs$previousState")]
+               ~prev-state (cljs.core/unchecked-get prev-state# "omcljs$previousState")]
            ~@body
            (om.next/clear-prev-props! this#))))
-    'componentWillMount
+    'UNSAFE_componentWillMount
     (fn [[name [this :as args] & body]]
       `(~name [this#]
+         (cljs.core/unchecked-set (.-state this#) "omcljs$mounted" true)
          (let [~this    this#
                indexer# (get-in (om.next/get-reconciler this#) [:config :indexer])]
            (when-not (nil? indexer#)
              (om.next.protocols/index-component! indexer# this#))
            ~@body)))
+    'componentWillMount
+    (fn [[name [this :as args] & body]]
+      `(~'UNSAFE_componentWillMount [this#]
+         (cljs.core/unchecked-set (.-state this#) "omcljs$mounted" true)
+         (let [~this    this#
+               indexer# (get-in (om.next/get-reconciler this#) [:config :indexer])]
+           (when-not (nil? indexer#)
+             (om.next.protocols/index-component! indexer# this#))
+           ~@body)))
+    'componentWillReceiveProps
+    (fn [[name [this next-props :as args] & body]]
+      `(~'UNSAFE_componentWillReceiveProps [this# next-props#]
+         (let [~this this#
+               ~next-props (om.next/-next-props next-props# this#)]
+           ~@body)))
+    'componentWillUpdate
+    (fn [[name [this next-props next-state :as args] & body]]
+      `(~'UNSAFE_componentWillUpdate [this# next-props# next-state#]
+         (let [~this       this#
+               ~next-props (om.next/-next-props next-props# this#)
+               ~next-state (or (cljs.core/unchecked-get next-state# "omcljs$pendingState")
+                               (cljs.core/unchecked-get next-state# "omcljs$state"))
+               ret#        (do ~@body)]
+           (when (cljs.core/implements? om.next/Ident this#)
+             (let [ident# (om.next/ident this# (om.next/props this#))
+                   next-ident# (om.next/ident this# ~next-props)]
+               (when (not= ident# next-ident#)
+                 (let [idxr# (get-in (om.next/get-reconciler this#) [:config :indexer])]
+                   (when-not (nil? idxr#)
+                     (swap! (:indexes idxr#)
+                       (fn [indexes#]
+                         (-> indexes#
+                           (update-in [:ref->components ident#] disj this#)
+                           (update-in [:ref->components next-ident#] (fnil conj #{}) this#)))))))))
+           (om.next/merge-pending-props! this#)
+           (om.next/merge-pending-state! this#)
+           ret#)))
     'componentWillUnmount
     (fn [[name [this :as args] & body]]
       `(~name [this#]
+         (cljs.core/unchecked-set (.-state this#) "omcljs$mounted" false)
          (let [~this    this#
                r#       (om.next/get-reconciler this#)
                cfg#     (:config r#)
@@ -187,25 +238,21 @@
    :defaults
    `{~'isMounted
      ([this#]
-      (boolean
-        (or (some-> this# .-_reactInternalFiber .-stateNode)
-            ;; Pre React 16 support. Remove when we don't wish to support
-            ;; React < 16 anymore - Antonio
-            (some-> this# .-_reactInternalInstance .-_renderedComponent))))
+      (boolean (cljs.core/unchecked-get (.-state this#) "omcljs$mounted")))
      ~'shouldComponentUpdate
      ([this# next-props# next-state#]
       (let [next-children# (. next-props# -children)
-            next-props# (goog.object/get next-props# "omcljs$value")
+            next-props# (cljs.core/unchecked-get next-props# "omcljs$value")
             next-props# (cond-> next-props#
                           (instance? om.next/OmProps next-props#) om.next/unwrap)]
         (or (not= (om.next/props this#)
                   next-props#)
             (and (.. this# ~'-state)
-                 (not= (goog.object/get (. this# ~'-state) "omcljs$state")
-                       (goog.object/get next-state# "omcljs$state")))
+                 (not= (cljs.core/unchecked-get (. this# ~'-state) "omcljs$state")
+                       (cljs.core/unchecked-get next-state# "omcljs$state")))
             (not= (.. this# -props -children)
                   next-children#))))
-     ~'componentWillUpdate
+     ~'UNSAFE_componentWillUpdate
      ([this# next-props# next-state#]
       (when (cljs.core/implements? om.next/Ident this#)
         (let [ident# (om.next/ident this# (om.next/props this#))
@@ -223,13 +270,15 @@
      ~'componentDidUpdate
      ([this# prev-props# prev-state#]
        (om.next/clear-prev-props! this#))
-     ~'componentWillMount
+     ~'UNSAFE_componentWillMount
      ([this#]
+       (cljs.core/unchecked-set (.-state this#) "omcljs$mounted" true)
        (let [indexer# (get-in (om.next/get-reconciler this#) [:config :indexer])]
          (when-not (nil? indexer#)
            (om.next.protocols/index-component! indexer# this#))))
      ~'componentWillUnmount
      ([this#]
+       (cljs.core/unchecked-set (.-state this#) "omcljs$mounted" false)
        (let [r#       (om.next/get-reconciler this#)
              cfg#     (:config r#)
              st#      (:state cfg#)
@@ -284,7 +333,7 @@
 
 #?(:clj
    (defn- proto-assign-impls [env resolve type-sym type [p sigs]]
-     (#'cljs.core/warn-and-update-protocol p type env)
+     (#'cljs.core/update-protocol-var p type env)
      (let [psym      (resolve p)
            pprefix   (#'cljs.core/protocol-prefix psym)
            skip-flag (set (-> type-sym meta :skip-protocol-flag))
@@ -297,16 +346,9 @@
          (#'cljs.core/add-obj-methods type type-sym sigs)
          (concat
            (when-not (skip-flag psym)
-             (let [{:keys [major minor qualifier]} cljs.util/*clojurescript-version*]
-               (if (or (> major 1)
-                       (and (== major 1) (> minor 9))
-                       (and (== major 1) (== minor 9) (>= qualifier 293)))
-                [`(do
-                    ~emit-static
-                    (set! ~(#'cljs.core/extend-prefix type-sym pprefix) cljs.core/PROTOCOL_SENTINEL))]
-                [`(do
-                    ~emit-static
-                    (set! ~(#'cljs.core/extend-prefix type-sym pprefix) true))])))
+             [`(do
+                 ~emit-static
+                 (set! ~(#'cljs.core/extend-prefix type-sym pprefix) cljs.core/PROTOCOL_SENTINEL))])
            (mapcat
              (fn [sig]
                (if (= psym 'cljs.core/IFn)
@@ -375,7 +417,7 @@
 
             om.next.protocols/IReactComponent
             (~'-render [this#]
-             (p/componentWillMount this#)
+             (p/UNSAFE_componentWillMount this#)
              (p/render this#)))
           (defmethod clojure.core/print-method ~(symbol (str (munge *ns*) "." klass-name))
             [o# ^Writer w#]
@@ -413,13 +455,13 @@
                                {:doc docstring})))
                     []
                     (this-as this#
-                      (.apply js/React.Component this# (js-arguments))
+                      (.apply om.react/Component this# (js-arguments))
                       (if-not (nil? (.-initLocalState this#))
                         (set! (.-state this#) (.initLocalState this#))
                         (set! (.-state this#) (cljs.core/js-obj)))
                       this#))
            set-react-proto! `(set! (.-prototype ~name)
-                                 (goog.object/clone js/React.Component.prototype))
+                                 (om.react/clone-component-prototype))
            ctor  (if (-> name meta :once)
                    `(when-not (cljs.core/exists? ~name)
                       ~ctor
@@ -905,7 +947,7 @@
                 t   (if-not (nil? *reconciler*)
                       (p/basis-t *reconciler*)
                       0)]
-            (js/React.createElement class
+            (om.react/createElement class
               #js {:key               key
                    :ref               ref
                    :omcljs$reactKey   key
@@ -2523,15 +2565,15 @@
                          next-raw-props (ui->props env c)
                          next-props     (om.next/computed next-raw-props computed)]
                      (when (and
-                             (some? (.-componentWillReceiveProps c))
+                             (some? (.-UNSAFE_componentWillReceiveProps c))
                              (iquery? root)
                              props-change?)
                        (let [next-props (if (nil? next-props)
                                           (when-let [props (props c)]
                                             props)
                                           next-props)]
-                         ;; `componentWilReceiveProps` is always called before `shouldComponentUpdate`
-                         (.componentWillReceiveProps c
+                         ;; `UNSAFE_componentWillReceiveProps` is always called before `shouldComponentUpdate`
+                         (.UNSAFE_componentWillReceiveProps c
                            #js {:omcljs$value (om-props next-props (p/basis-t this))})))
                      (when (should-update? c next-props (get-state c))
                        (if-not (nil? next-props)
@@ -2778,9 +2820,9 @@
          optimize     (fn [cs] (sort-by depth cs))
          history      100
          root-render  #?(:clj  (fn [c target] c)
-                         :cljs #(js/ReactDOM.render %1 %2))
+                         :cljs #(om.react/render %1 %2))
          root-unmount #?(:clj   (fn [x])
-                         :cljs #(js/ReactDOM.unmountComponentAtNode %))
+                         :cljs #(om.react/unmountComponentAtNode %))
          pathopt      false
          migrate      default-migrate
          easy-reads   true}

@@ -1,0 +1,16 @@
+{:source-paths ["src/main" "src/test"]
+
+ :dependencies []
+
+ :builds
+ {:test {:target    :node-test
+         :output-to "out/test.js"
+         :ns-regexp "om\\.next\\.tests$"
+         :autorun   true}
+
+  :dev {:target     :browser
+        :output-dir "resources/public/js/compiled"
+        :asset-path "/js/compiled"
+        :modules    {:main {:init-fn om.dev/init}}
+        :devtools   {:http-port 3449
+                     :http-root "resources/public"}}}}

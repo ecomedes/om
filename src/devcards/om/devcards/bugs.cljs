@@ -73,7 +73,7 @@
 
 (defui Child
   Object
-  (componentWillUpdate [this next-props _]
+  (UNSAFE_componentWillUpdate [this next-props _]
     (.log js/console "will upd" (clj->js (om/props this)) (clj->js next-props)))
   (render [this]
     (let [{:keys [x y]} (om/props this)]
@@ -105,7 +105,7 @@
                          :parser (om/parser {:read read})}))
 
 (defcard test-om-552
-  "Test that componentWillUpdate receives updated next-props"
+  "Test that UNSAFE_componentWillUpdate receives updated next-props"
   (dom-node
     (fn [_ node]
       (om/add-root! rec Root node))))

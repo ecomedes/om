@@ -2,4 +2,4 @@
 
 set -e
 
-java -cp `cat classpath.txt` clojure.main $@
+npx shadow-cljs watch dev

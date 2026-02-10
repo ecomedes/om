@@ -1,8 +1,9 @@
 (ns om.dom
   (:refer-clojure :exclude [map mask meta time select])
   (:require-macros [om.dom :as dom])
-  (:require [cljsjs.react]
-            [cljsjs.react.dom]
+  (:require ["react" :as react]
+            ["react-dom" :as react-dom]
+            [om.react]
             [om.util :as util]
             [goog.object :as gobj]))
 
@@ -25,9 +26,9 @@
                      (->> #js {:onChange (goog/bind (gobj/get this "onChange") this)}
                        (gobj/extend state props))
                      state))
-                 (.apply js/React.Component this (js-arguments))))]
-    (set! (.-displayName ctor) (str "wrapped-" element))
-    (goog.inherits ctor js/React.Component)
+                 (.apply react/Component this (js-arguments))))
+        _ (set! (.-displayName ctor) (str "wrapped-" element))
+        _ (goog.inherits ctor react/Component)]
     (specify! (.-prototype ctor)
       Object
       (onChange [this event]
@@ -37,9 +38,10 @@
             this (.-props this)
             (gobj/getValueByKeys event "target" "value"))))
 
-      (componentWillReceiveProps [this new-props]
+      (UNSAFE_componentWillReceiveProps [this new-props]
         (let [state-value (gobj/getValueByKeys this "state" "value")
-              element-value (gobj/get (js/ReactDOM.findDOMNode this) "value")]
+              ;; Use a ref-based approach to track the DOM node
+              element-value (gobj/get (react-dom/findDOMNode this) "value")]
           ;; On IE, onChange event might come after actual value of
           ;; an element have changed. We detect this and render
           ;; element as-is, hoping that next onChange will
@@ -57,8 +59,10 @@
             (update-state this new-props (gobj/get new-props "value")))))
 
       (render [this]
-        (js/React.createElement element (.-state this))))
-    (js/React.createFactory ctor)))
+        (react/createElement element (.-state this))))
+    (fn [& args]
+      (.apply react/createElement nil
+        (into-array (cons ctor args))))))
 
 (def input (wrap-form-element "input"))
 
@@ -71,19 +75,20 @@
 (defn render
   "Equivalent to React.render"
   [component el]
-  (js/ReactDOM.render component el))
+  (react-dom/render component el))
 
 (defn render-to-str
   "Equivalent to React.renderToString"
   [c]
-  (js/ReactDOMServer.renderToString c))
+  (let [ReactDOMServer (js/require "react-dom/server")]
+    (.renderToString ReactDOMServer c)))
 
 (defn node
   "Returns the dom node associated with a component's React ref."
   ([component]
-   (js/ReactDOM.findDOMNode component))
+   (react-dom/findDOMNode component))
   ([component name]
-   (some-> (.-refs component) (gobj/get name) (js/ReactDOM.findDOMNode))))
+   (some-> (.-refs component) (gobj/get name) (react-dom/findDOMNode))))
 
 (defn create-element
   "Create a DOM element for which there exists no corresponding function.
@@ -92,6 +97,6 @@
   ([tag]
    (create-element tag nil))
   ([tag opts]
-   (js/React.createElement tag opts))
+   (react/createElement tag opts))
   ([tag opts & children]
-   (js/React.createElement tag opts children)))
+   (react/createElement tag opts children)))

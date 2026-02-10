@@ -1,6 +1,6 @@
 (ns om.next.tests
   #?(:clj (:refer-clojure :exclude [read]))
-  (:require #?@(:cljs [[cljsjs.react]])
+  (:require #?@(:cljs [[om.react]])
             [clojure.test :refer [deftest is are testing run-tests]]
             [clojure.zip :as zip]
             [om.next :as om #?(:clj :refer :cljs :refer-macros) [defui ui]]
@@ -2507,8 +2507,8 @@
      (let [update-atom (atom {})
            Comp (ui
                   Object
-                  (componentWillReceiveProps [this next-props]
-                    (swap! update-atom assoc :componentWillReceiveProps next-props))
+                  (UNSAFE_componentWillReceiveProps [this next-props]
+                    (swap! update-atom assoc :UNSAFE_componentWillReceiveProps next-props))
                   (render [this]
                     (swap! update-atom assoc :props (om/props this))))
            Root (ui
@@ -2533,13 +2533,13 @@
          (p/index-component! (om/get-indexer r) c)
          (swap! (:state r) assoc :queue [:foo] :root root :t 2)
          (p/reconcile! r)
-         (is (not (contains? @update-atom :componentWillReceiveProps)))
+         (is (not (contains? @update-atom :UNSAFE_componentWillReceiveProps)))
          (is (true? (:forceUpdate @update-atom)))))
      (let [update-atom (atom {})
            Comp (ui
                   Object
-                  (componentWillReceiveProps [this next-props]
-                    (swap! update-atom assoc :componentWillReceiveProps next-props))
+                  (UNSAFE_componentWillReceiveProps [this next-props]
+                    (swap! update-atom assoc :UNSAFE_componentWillReceiveProps next-props))
                   (render [this]
                     (swap! update-atom assoc :props (om/props this))))
            Root (ui
@@ -2564,7 +2564,7 @@
          (p/index-component! (om/get-indexer r) c)
          (swap! (:state r) assoc :queue [:foo] :root root :t 2)
          (p/reconcile! r)
-         (is (= (-> @update-atom :componentWillReceiveProps)
+         (is (= (-> @update-atom :UNSAFE_componentWillReceiveProps)
                 {:foo 1}))
          (is (true? (:forceUpdate @update-atom)))))))
 
